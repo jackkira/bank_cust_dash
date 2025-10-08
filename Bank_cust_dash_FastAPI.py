@@ -1,3 +1,11 @@
+"""
+This module provides a factory function to create a Dash web application for
+visualizing bank customer data.
+
+The created Dash app is intended to be mounted as a sub-application within a
+FastAPI server. It includes various interactive charts and metrics for analyzing
+customer demographics, credit scores, and other banking-related data.
+"""
 import dash
 from dash.dependencies import Input, Output
 from dash import Dash, Input, dcc, html, Output, dash, State
@@ -10,7 +18,18 @@ import os
 
 def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
     """
-    Sample Dash application from Plotly: https://github.com/plotly/dash-hello-world/blob/master/app.py
+    Creates and configures a Dash application for bank customer analytics.
+
+    This function initializes a Dash app, loads customer data, defines the app's
+    layout, and sets up all the callback functions for interactivity.
+
+    Args:
+        requests_pathname_prefix (str, optional): The prefix for the Dash app's
+            URL paths. This is used when mounting the app within another server
+            like FastAPI. Defaults to None.
+
+    Returns:
+        dash.Dash: The configured Dash application instance.
     """
     server = flask.Flask(__name__)
     server.secret_key = os.environ.get('secret_key', 'secret')
@@ -59,6 +78,15 @@ def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
 
     # CreditScore Good or Bad
     def credit_score_table(row):
+        """
+        Categorizes a customer's credit score into a descriptive tag.
+
+        Args:
+            row (pd.Series): A row from the customer DataFrame.
+
+        Returns:
+            str: The credit score category (e.g., "Good", "Poor").
+        """
         credit_score = row.CreditScore
         if 300 <= credit_score < 500:
             return "Very Poor"
@@ -191,7 +219,17 @@ def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
     @app.callback(
         Output("graph", "figure"),
         Input("geo_dropdown", "value"), )
-    def update_bar_chart(geo):
+    def update_gender_pie_chart(geo):
+        """
+        Updates the gender distribution pie chart based on the selected geography.
+
+        Args:
+            geo (str): The selected geography from the dropdown menu.
+
+        Returns:
+            plotly.graph_objs.Figure: A pie chart showing the percentage of male and
+            female customers in the selected geography.
+        """
         mask_geo = df["Geography"] == geo
         fig = px.pie(df[mask_geo], names='Gender',
                     title=f'Gender count of {geo}',
@@ -226,7 +264,19 @@ def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
     @app.callback(
         Output("sum_balance_scatter", "figure"),
         Input("geo_dropdown", "value"),)
-    def update_bar_chart(geo):
+    def update_exited_scatter_plot(geo):
+        """
+        Updates the scatter plot of exited customers based on geography.
+
+        This chart shows the relationship between customer age, credit score, and
+        balance for customers who have exited versus those who have not.
+
+        Args:
+            geo (str): The selected geography from the dropdown menu.
+
+        Returns:
+            plotly.graph_objs.Figure: A scatter plot visualizing customer exit status.
+        """
         df['Exited'] = df['Exited'].astype(str)
         mask_geo = df["Geography"] == geo
         fig = px.scatter(df[mask_geo], y='Age', x='CreditScore', size='Balance',
@@ -268,7 +318,22 @@ def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
         [Input('my-button', 'n_clicks')],
         [State('credit_dropdown', 'value')]
     )
-    def update_credit_tag(n, selected_credit_type):
+    def update_credit_tag_histogram(n_clicks, selected_credit_type):
+        """
+        Updates the histogram for customer exit status based on credit score tags.
+
+        This function is triggered by a button click and uses the selected credit
+        score tags from a dropdown to filter the data.
+
+        Args:
+            n_clicks (int): The number of times the button has been clicked (not used).
+            selected_credit_type (list): A list of credit score tags selected
+                by the user.
+
+        Returns:
+            tuple: A tuple containing the updated figure and a potential alert message.
+                   Returns (dash.no_update, alert) if no credit type is selected.
+        """
         if len(selected_credit_type) == 0:
             return dash.no_update, alert
         else:
@@ -305,6 +370,16 @@ def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
         Input('sex_dropdown', 'value')
     )
     def update_age_chart(selected_sex_type):
+        """
+        Updates the age distribution histogram based on the selected gender.
+
+        Args:
+            selected_sex_type (str): The gender selected from the dropdown ('Male' or 'Female').
+
+        Returns:
+            plotly.graph_objs.Figure: A histogram showing the age distribution for
+            the selected gender.
+        """
         mask_cred = df["Gender"] == selected_sex_type
         fig = px.histogram(df[mask_cred], x='Age', nbins=10, text_auto=True,
                         title=f'AGE count of {selected_sex_type}',
@@ -339,7 +414,17 @@ def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
     @app.callback(
         Output("tenure_graph", "figure"),
         Input("geo_dropdown", "value"))
-    def update_bar_chart(geo):
+    def update_tenure_chart(geo):
+        """
+        Updates the customer tenure histogram based on the selected geography.
+
+        Args:
+            geo (str): The selected geography from the dropdown menu.
+
+        Returns:
+            plotly.graph_objs.Figure: A histogram showing the distribution of customer
+            tenure for the selected geography.
+        """
         mask_geo = df["Geography"] == geo
         fig = px.histogram(df[mask_geo], x='Tenure', text_auto=True, title=f"Tenure of {geo}",
                         color_discrete_sequence=px.colors.qualitative.T10)
@@ -375,6 +460,16 @@ def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
         Input('sex_dropdown', 'value')
     )
     def update_sum_balance_chart(selected_sum_balance_type):
+        """
+        Updates the total balance histogram by geography, based on the selected gender.
+
+        Args:
+            selected_sum_balance_type (str): The gender selected from the dropdown.
+
+        Returns:
+            plotly.graph_objs.Figure: A histogram showing the sum of customer balances
+            for each geography, filtered by the selected gender.
+        """
         mask_cred = df['Gender'] == selected_sum_balance_type
         fig = px.histogram(df[mask_cred], x='Geography', y='Balance', text_auto=True,
                         title=f'Summation Balance of {selected_sum_balance_type}',
@@ -410,6 +505,18 @@ def create_dash_app(requests_pathname_prefix: str = None) -> Dash:
         Output("num_of_prod_graph", "figure"),
         Input("geo_dropdown", "value"))
     def update_nop_chart(geo):
+        """
+        Updates the 'Number of Products' histogram based on the selected geography.
+
+        This chart shows how many products customers are using, grouped by gender.
+
+        Args:
+            geo (str): The selected geography from the dropdown menu.
+
+        Returns:
+            plotly.graph_objs.Figure: A histogram showing the distribution of the
+            number of products held by customers.
+        """
         mask_geo = df["Geography"] == geo
         fig = px.histogram(df[mask_geo], x='NumOfProducts', color='Gender', barmode='group',
                         text_auto=True, title=f"Number of Product of {geo}",
